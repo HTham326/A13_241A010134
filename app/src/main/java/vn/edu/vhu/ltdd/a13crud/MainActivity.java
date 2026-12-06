@@ -6,6 +6,10 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.TextView;
+import android.content.Intent;
+import android.net.Uri;
+import android.provider.DocumentsContract;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
@@ -26,9 +30,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import java.io.OutputStream;
+import java.io.OutputStreamWriter;
+import java.io.BufferedWriter;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+
 public class MainActivity extends AppCompatActivity implements SinhVienAdapter.OnSuKien {
     private static final String TAG = "A13_241A010134";
 
+    private static final int REQUEST_XUAT_CSV = 1001;
     private static final String KEY_KIEU_SAP_XEP = "kieu_sap_xep";
     private static final String KEY_TU_KHOA = "tu_khoa";
     private SinhVienDao dao;
@@ -148,6 +159,9 @@ public class MainActivity extends AppCompatActivity implements SinhVienAdapter.O
         } else if (id == R.id.action_xoa_het) {
             hoiXoaHet();
             return true;
+        } else if (id == R.id.action_xuat_csv) {
+            xuatDanhSachCSV();
+            return true;
         }
         return super.onOptionsItemSelected(item);
     }
@@ -242,5 +256,100 @@ public class MainActivity extends AppCompatActivity implements SinhVienAdapter.O
     protected void onDestroy() {
         super.onDestroy();
         dao.dong();
+    }
+
+    private void xuatDanhSachCSV() {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        intent.addCategory(Intent.CATEGORY_OPENABLE);
+        intent.setType("text/csv");
+        intent.putExtra(Intent.EXTRA_TITLE, "danh_sach_sinh_vien.csv");
+
+        startActivityForResult(intent, REQUEST_XUAT_CSV);
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+
+        if (requestCode == REQUEST_XUAT_CSV
+                && resultCode == RESULT_OK
+                && data != null) {
+
+            Uri uri = data.getData();
+
+            if (uri != null) {
+                ghiDanhSachCSV(uri);
+            }
+        }
+    }
+
+    private void ghiDanhSachCSV(Uri uri) {
+        List<SinhVien> tatCaSinhVien =
+                dao.danhSach("", SinhVienDao.SX_HO_TEN);
+
+        try (OutputStream outputStream =
+                     getContentResolver().openOutputStream(uri);
+             BufferedWriter writer = new BufferedWriter(
+                     new OutputStreamWriter(
+                             outputStream,
+                             StandardCharsets.UTF_8))) {
+
+            // BOM giúp Excel nhận diện tiếng Việt UTF-8.
+            writer.write('\uFEFF');
+
+            // Ghi dòng tiêu đề.
+            writer.write("Mã SV,Họ tên,Lớp,Điểm,Email");
+            writer.newLine();
+
+            // Ghi từng sinh viên.
+            for (SinhVien sv : tatCaSinhVien) {
+                writer.write(csvValue(sv.getMaSv()));
+                writer.write(",");
+                writer.write(csvValue(sv.getHoTen()));
+                writer.write(",");
+                writer.write(csvValue(sv.getLop()));
+                writer.write(",");
+                writer.write(csvValue(String.valueOf(sv.getDiem())));
+                writer.write(",");
+                writer.write(csvValue(sv.getEmail()));
+                writer.newLine();
+            }
+
+            writer.flush();
+
+            Toast.makeText(
+                    this,
+                    "Xuất CSV thành công: " + tatCaSinhVien.size() + " sinh viên",
+                    Toast.LENGTH_LONG
+            ).show();
+
+        } catch (IOException | SecurityException e) {
+            Log.e(TAG, "Lỗi xuất CSV", e);
+
+            Toast.makeText(
+                    this,
+                    "Không thể xuất tệp CSV.",
+                    Toast.LENGTH_LONG
+            ).show();
+        }
+    }
+
+    private String csvValue(String value) {
+        if (value == null) {
+            return "";
+        }
+
+        // Nhân đôi dấu ngoặc kép bên trong dữ liệu.
+        String escaped = value.replace("\"", "\"\"");
+
+        // Bao dữ liệu bằng ngoặc kép nếu có ký tự đặc biệt.
+        if (escaped.contains(",")
+                || escaped.contains("\"")
+                || escaped.contains("\n")
+                || escaped.contains("\r")) {
+            return "\"" + escaped + "\"";
+        }
+
+        return escaped;
     }
 }

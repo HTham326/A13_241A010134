@@ -35,17 +35,58 @@ public class SinhVienDao {
 
     /**
      * Thêm một sinh viên.
-     * @return id SQLite vừa cấp, hoặc -1 nếu vi phạm ràng buộc (trùng ma_sv).
+     * @return id SQLite vừa cấp, hoặc -1 nếu dữ liệu không hợp lệ
+     *         hoặc vi phạm ràng buộc CSDL.
      */
     public long themMoi(SinhVien sv) {
+        // Kiểm tra dữ liệu trước khi ghi vào CSDL.
+        if (kiemTraDuLieu(sv) != null) {
+            return -1;
+        }
+
         SQLiteDatabase db = helper.getWritableDatabase();
         long id = db.insert(DbHelper.TABLE, null,
                 toContentValues(sv, db.getVersion() >= 2));
-        if (id != -1) sv.setId(id);
+
+        if (id != -1) {
+            sv.setId(id);
+        }
+
         return id;
     }
 
     // ------------------------------------------------------------------ READ
+
+
+    /**
+     * Kiểm tra dữ liệu sinh viên trước khi ghi vào CSDL.
+     * @return null nếu hợp lệ, ngược lại trả về thông báo lỗi.
+     */
+    public String kiemTraDuLieu(SinhVien sv) {
+        if (sv == null) {
+            return "Dữ liệu sinh viên không hợp lệ.";
+        }
+
+        if (TextUtils.isEmpty(sv.getMaSv())
+                || sv.getMaSv().trim().isEmpty()) {
+            return "Mã sinh viên không được để trống.";
+        }
+
+        if (TextUtils.isEmpty(sv.getHoTen())
+                || sv.getHoTen().trim().isEmpty()) {
+            return "Họ tên không được để trống.";
+        }
+
+        double diem = sv.getDiem();
+
+        if (Double.isNaN(diem) || Double.isInfinite(diem)
+                || diem < 0 || diem > 10) {
+            return "Điểm phải nằm trong khoảng từ 0 đến 10.";
+        }
+
+        return null;
+    }
+
 
     /**
      * Danh sách có lọc theo từ khóa và sắp xếp.
@@ -131,14 +172,23 @@ public class SinhVienDao {
 
     /**
      * Cập nhật theo id.
-     * @return số dòng bị ảnh hưởng. 0 nghĩa là KHÔNG có dòng nào khớp id —
-     *         thường là dấu hiệu bạn quên gán id cho đối tượng.
+     *
+     * @return -1 nếu dữ liệu không hợp lệ;
+     *         0 nếu không tìm thấy dòng cần cập nhật;
+     *         số lớn hơn 0 nếu cập nhật thành công.
      */
     public int capNhat(SinhVien sv) {
+        // Kiểm tra dữ liệu trước khi cập nhật CSDL.
+        if (kiemTraDuLieu(sv) != null) {
+            return -1;
+        }
+
         SQLiteDatabase db = helper.getWritableDatabase();
+
         return db.update(DbHelper.TABLE,
                 toContentValues(sv, db.getVersion() >= 2),
-                DbHelper.COL_ID + " = ?", new String[]{String.valueOf(sv.getId())});
+                DbHelper.COL_ID + " = ?",
+                new String[]{String.valueOf(sv.getId())});
     }
 
     // ---------------------------------------------------------------- DELETE

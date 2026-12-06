@@ -153,6 +153,11 @@ public class FormActivity extends AppCompatActivity {
             dangSua.setDiem(diem);
             dangSua.setEmail(emailLuu);
             int soDong = dao.capNhat(dangSua);
+            if (soDong == -1) {
+                baoLoi(edtMaSv, "Dữ liệu sinh viên không hợp lệ.");
+                return;
+            }
+
             if (soDong == 0) {
                 // Không có dòng nào khớp id — bản ghi đã bị xóa ở nơi khác.
                 baoLoi(edtMaSv, getString(R.string.loi_khong_con));

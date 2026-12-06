@@ -250,3 +250,138 @@ Sau khi hoàn thành bài thực hành, có thể:
 
 **LAB A12 – SQLITE: TẠO CSDL, THÊM VÀ TRUY VẤN DỮ LIỆU**  
 *Android Development | Java | SQLite | SharedPreferences*
+
+# LAB A13 - Ứng dụng quản lý sinh viên
+
+Ứng dụng Android quản lý thông tin sinh viên, sử dụng Java và SQLite. Dự
+án được phát triển trong bài thực hành A13, tiếp nối kiến thức quản lý
+cơ sở dữ liệu ở bài A12.
+
+## 1. Thông tin dự án
+
+-   **Tên dự án:** A13
+-   **Package:** `vn.edu.vhu.ltdd.a13crud`
+-   **Ngôn ngữ:** Java
+-   **Cơ sở dữ liệu:** SQLite
+-   **Tên cơ sở dữ liệu:** `quanlysv.db`
+-   **Bảng dữ liệu chính:** `sinh_vien`
+-   **Phiên bản cơ sở dữ liệu hiện tại:** `3`
+
+## 2. Chức năng
+
+-   Thêm sinh viên.
+-   Xem danh sách sinh viên.
+-   Chỉnh sửa thông tin sinh viên.
+-   Xóa sinh viên.
+-   Tìm kiếm theo mã sinh viên, họ tên hoặc lớp.
+-   Sắp xếp theo họ tên tăng dần, điểm giảm dần hoặc mã sinh viên tăng
+    dần.
+-   Kiểm tra dữ liệu đầu vào và hiển thị lỗi tại các trường nhập liệu.
+-   Xuất danh sách sinh viên ra tệp CSV bằng hộp thoại chọn vị trí lưu
+    của Android.
+-   Lưu dữ liệu bằng SQLite để dữ liệu vẫn còn sau khi đóng và mở lại
+    ứng dụng.
+
+## 3. Cấu trúc và thiết kế
+
+Dự án tổ chức xử lý dữ liệu theo mô hình DAO:
+
+-   `SinhVien.java`: mô hình dữ liệu sinh viên.
+-   `DbHelper.java`: tạo và quản lý cơ sở dữ liệu SQLite, xử lý nâng cấp
+    phiên bản cơ sở dữ liệu.
+-   `SinhVienDao.java`: thực hiện các thao tác truy vấn và cập nhật dữ
+    liệu.
+-   `MainActivity.java`: màn hình danh sách, tìm kiếm, sắp xếp và thao
+    tác chức năng.
+-   `FormActivity.java`: màn hình nhập mới và chỉnh sửa thông tin sinh
+    viên.
+-   `SinhVienAdapter.java`: liên kết dữ liệu sinh viên với danh sách
+    hiển thị.
+
+Các câu lệnh SQL được đặt trong lớp DAO/DbHelper thay vì viết trực tiếp
+trong Activity.
+
+## 4. Cơ sở dữ liệu và nâng cấp phiên bản
+
+Cơ sở dữ liệu có tên `quanlysv.db`, bảng chính là `sinh_vien` với các
+trường:
+
+Trường     Ý nghĩa
+  ---------- --------------
+`id`       Khóa chính
+`ma_sv`    Mã sinh viên
+`ho_ten`   Họ tên
+`lop`      Lớp
+`diem`     Điểm
+`email`    Email
+
+Dự án có xử lý nâng cấp cơ sở dữ liệu bằng `onUpgrade()`. Ở lần nâng cấp
+từ phiên bản 1 lên phiên bản 2, cột `email` được bổ sung bằng
+`ALTER TABLE`, giữ lại dữ liệu sinh viên đã có. Phiên bản 3 bổ sung các
+ràng buộc dữ liệu thông qua việc tạo lại cấu trúc bảng và chuyển dữ liệu
+hiện có sang bảng mới.
+
+## 5. Kiểm tra dữ liệu
+
+Ứng dụng kiểm tra dữ liệu ở nhiều lớp:
+
+-   **Giao diện:** kiểm tra trường bắt buộc, điểm trong khoảng cho phép
+    và định dạng email; hiển thị lỗi bằng `setError()`.
+-   **DAO:** kiểm tra đối tượng và giá trị trước khi ghi vào cơ sở dữ
+    liệu.
+-   **SQLite:** sử dụng các ràng buộc như `NOT NULL`, `UNIQUE` và
+    `CHECK` để bảo vệ dữ liệu.
+
+Điểm hợp lệ nằm trong khoảng từ 0 đến 10.
+
+## 6. Kiểm thử
+
+Dự án có các bài kiểm thử instrumentation trong `SinhVienDaoTest.java`,
+gồm 10 trường hợp kiểm tra dữ liệu không hợp lệ, dữ liệu hợp lệ, đối
+tượng null và kết quả thêm/cập nhật khi dữ liệu không hợp lệ.
+
+Kết quả đã chạy: **10 bài kiểm thử thành công**.
+
+## 7. Xuất dữ liệu CSV
+
+Tại màn hình danh sách sinh viên, mở menu và chọn **Xuất danh sách
+CSV**. Chọn vị trí lưu và xác nhận tên tệp.
+
+Tệp CSV gồm các cột:
+
+-   Mã SV
+-   Họ tên
+-   Lớp
+-   Điểm
+-   Email
+
+Tệp được ghi bằng UTF-8 kèm BOM để hỗ trợ hiển thị tiếng Việt khi mở
+bằng các ứng dụng bảng tính. Chức năng xuất toàn bộ danh sách sinh viên,
+không phụ thuộc từ khóa tìm kiếm hiện tại.
+
+## 8. Cách mở và chạy dự án
+
+1.  Mở Android Studio.
+2.  Chọn **Open** và trỏ đến thư mục dự án A13.
+3.  Chờ Android Studio đồng bộ Gradle.
+4.  Chọn máy ảo Android hoặc thiết bị Android đã kết nối.
+5.  Chạy ứng dụng bằng nút **Run**.
+
+Để kiểm tra quá trình biên dịch, có thể chọn **Build → Assemble
+Project**.
+
+## 9. Kiểm tra tính lưu trữ dữ liệu
+
+Có thể kiểm tra dữ liệu trong Android Studio bằng **App Inspection →
+Database Inspector** khi ứng dụng đang chạy. Thử thêm hoặc chỉnh sửa một
+sinh viên, đóng hoàn toàn ứng dụng rồi mở lại để xác nhận dữ liệu vẫn
+được lưu trong SQLite.
+
+## 10. Tài liệu và minh chứng
+
+Báo cáo bài thực hành nên đi kèm:
+
+-   Bảng kiểm thử 10 trường hợp và kết quả thực tế.
+-   Ảnh Database Inspector trước và sau khi nâng cấp cơ sở dữ liệu.
+-   Ảnh minh họa các chức năng chính, bao gồm xuất CSV.
+-   Các minh chứng khác theo yêu cầu của giảng viên.
