@@ -19,7 +19,7 @@ public class DbHelper extends SQLiteOpenHelper {
     private static final String TAG = "A13_241A010134";
 
     public static final String DB_NAME = "quanlysv.db";
-    public static final int DB_VERSION = 2; // A12 là 1 → A13 là 2
+    public static final int DB_VERSION = 3; // A12 là 1 → A13 là 2
 //    public static final int DB_VERSION = 1;
 
     public static final String TABLE = "sinh_vien";
@@ -33,10 +33,11 @@ public class DbHelper extends SQLiteOpenHelper {
     private static final String SQL_CREATE =
             "CREATE TABLE " + TABLE + " (" +
                     COL_ID + " INTEGER PRIMARY KEY AUTOINCREMENT, " +
-                    COL_MA_SV + " TEXT NOT NULL UNIQUE, " +
-                    COL_HO_TEN + " TEXT NOT NULL, " +
+                    COL_MA_SV + " TEXT NOT NULL UNIQUE CHECK (TRIM(" + COL_MA_SV + ") <> ''), " +
+                    COL_HO_TEN + " TEXT NOT NULL CHECK (TRIM(" + COL_HO_TEN + ") <> ''), " +
                     COL_LOP + " TEXT, " +
-                    COL_DIEM + " REAL DEFAULT 0, " +
+                    COL_DIEM + " REAL NOT NULL DEFAULT 0 CHECK (" +
+                    COL_DIEM + " >= 0 AND " + COL_DIEM + " <= 10), " +
                     COL_EMAIL + " TEXT)";
 //    private static final String SQL_CREATE =
 //            "CREATE TABLE " + TABLE + " (" +
@@ -64,17 +65,50 @@ public class DbHelper extends SQLiteOpenHelper {
      * Viết dạng nhiều bậc thang (không có break) để một máy đang ở bản 1
      * sẽ chạy lần lượt tất cả các bước nâng cấp cho tới bản mới nhất.
      */
+
     @Override
     public void onUpgrade(SQLiteDatabase db, int oldVersion, int newVersion) {
         Log.w(TAG, "onUpgrade " + oldVersion + " → " + newVersion);
+
+        // Nâng từ phiên bản 1 lên 2: bổ sung cột email.
         if (oldVersion < 2) {
-            // ALTER TABLE ... ADD COLUMN là lệnh duy nhất SQLite hỗ trợ tốt.
-            // Cột thêm vào phải cho phép NULL hoặc có DEFAULT, vì các dòng cũ
-            // không có giá trị cho nó.
-            db.execSQL("ALTER TABLE " + TABLE + " ADD COLUMN " + COL_EMAIL + " TEXT");
+            db.execSQL("ALTER TABLE " + TABLE
+                    + " ADD COLUMN " + COL_EMAIL + " TEXT");
         }
-        // if (oldVersion < 3) { ... } — các bản sau thêm vào đây
+
+        // Nâng từ phiên bản 2 lên 3: tạo bảng mới có CHECK.
+        if (oldVersion < 3) {
+            String bangMoi = TABLE + "_v3";
+
+            // Tạo bảng mới với các ràng buộc trong SQL_CREATE.
+            String sqlTaoBangMoi = SQL_CREATE.replace(
+                    "CREATE TABLE " + TABLE,
+                    "CREATE TABLE " + bangMoi
+            );
+            db.execSQL(sqlTaoBangMoi);
+
+            // Sao chép toàn bộ dữ liệu, bao gồm cả id và email.
+            db.execSQL(
+                    "INSERT INTO " + bangMoi +
+                            " (" + COL_ID + ", " + COL_MA_SV + ", " +
+                            COL_HO_TEN + ", " + COL_LOP + ", " +
+                            COL_DIEM + ", " + COL_EMAIL + ") " +
+                            "SELECT " + COL_ID + ", " + COL_MA_SV + ", " +
+                            COL_HO_TEN + ", " + COL_LOP + ", " +
+                            COL_DIEM + ", " + COL_EMAIL +
+                            " FROM " + TABLE
+            );
+
+            // Chỉ xóa bảng cũ sau khi sao chép thành công.
+            db.execSQL("DROP TABLE " + TABLE);
+
+            // Đổi tên bảng mới thành tên bảng chính thức.
+            db.execSQL(
+                    "ALTER TABLE " + bangMoi + " RENAME TO " + TABLE
+            );
+        }
     }
+
 
     /**
      * Phòng khi người dùng CÀI BẢN CŨ đè lên bản mới (hiếm, nhưng Android vẫn gọi).
